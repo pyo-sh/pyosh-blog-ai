@@ -6,6 +6,7 @@
 
 | 날짜       | 주요 작업                            | 상태 |
 | ---------- | ------------------------------------ | ---- |
+| 2026-12-19 | #401 Markdown 표 너비와 열 정렬 수정 - 공유 렌더러의 sanitize 이후 스크롤 래퍼를 추가하고 native table 레이아웃 및 GFM 정렬을 적용했으며 렌더러 단위 테스트와 Chrome 데스크톱/모바일 검증, Codex 리뷰 clean 후 PR #408 머지 | ✅   |
 | 2026-12-19 | #399 공개 카테고리 트리 글 수 표시 - 양수일 때만 오른쪽에 표시하고 Storybook으로 다섯 집계 사례를 검증했으며 Codex 리뷰 suggestion 1건 반영 후 PR #407 머지 | ✅   |
 | 2026-05-10 | #381 Admin 에셋 카테고리와 썸네일 선택 UX - 에셋 카테고리/별명 API 계약을 클라이언트에 연결하고 업로드 큐 메타데이터, 에셋 목록 필터/검색/배지, 상세 편집, 카테고리 관리, 일괄 카테고리 변경, 썸네일 picker 현재 글 우선 탐색을 추가했으며 자동 리뷰 clean 후 PR #391 머지 | ✅   |
 | 2026-05-10 | #380 Admin middleware 관리자 세션 검증 강화 - `/manage` middleware가 `/auth/me`의 200 status만 보지 않고 `type: "admin"` 응답만 허용하도록 바꾸고 non-admin/unavailable 상태를 reason query로 login에 fail closed 처리했으며 자동 리뷰 clean 후 PR #390 머지 | ✅   |
@@ -130,6 +131,8 @@
 | 2026-02-09 | FSD 마이그레이션 & Emotion 제거 완성 | ✅   |
 
 ## 🔗 상세 문서
+
+- [progress.2026-12-19.md](./progress/progress.2026-12-19.md) - #399 공개 카테고리 글 수 표시 PR #407, #401 Markdown 표 레이아웃 PR #408 머지
 
 - [progress.2026-05-10.md](./progress/progress.2026-05-10.md) - #381 Admin 에셋 카테고리와 썸네일 선택 UX, PR #391 머지
 - [progress.2026-05-10.md](./progress/progress.2026-05-10.md) - #380 Admin middleware 관리자 세션 검증 강화, PR #390 머지
