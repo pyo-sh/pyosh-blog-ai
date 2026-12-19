@@ -6,6 +6,7 @@
 
 | 날짜       | 주요 작업                            | 상태 |
 | ---------- | ------------------------------------ | ---- |
+| 2026-12-19 | #399 공개 카테고리 트리 글 수 표시 - 양수일 때만 오른쪽에 표시하고 Storybook으로 다섯 집계 사례를 검증했으며 Codex 리뷰 suggestion 1건 반영 후 PR #407 머지 | ✅   |
 | 2026-05-10 | #381 Admin 에셋 카테고리와 썸네일 선택 UX - 에셋 카테고리/별명 API 계약을 클라이언트에 연결하고 업로드 큐 메타데이터, 에셋 목록 필터/검색/배지, 상세 편집, 카테고리 관리, 일괄 카테고리 변경, 썸네일 picker 현재 글 우선 탐색을 추가했으며 자동 리뷰 clean 후 PR #391 머지 | ✅   |
 | 2026-05-10 | #380 Admin middleware 관리자 세션 검증 강화 - `/manage` middleware가 `/auth/me`의 200 status만 보지 않고 `type: "admin"` 응답만 허용하도록 바꾸고 non-admin/unavailable 상태를 reason query로 login에 fail closed 처리했으며 자동 리뷰 clean 후 PR #390 머지 | ✅   |
 | 2026-05-05 | #379 검색엔진 노출 토글 및 noindex 메타 처리 - Post `searchIndexable` 필드를 form/list/preview/public metadata/sitemap 계약에 연결하고 private 글에서는 토글을 비활성화하되 저장 의도를 보존했으며 자동 리뷰 warning 2라운드(sitemap contract)를 반영해 PR #389 머지 | ✅   |
