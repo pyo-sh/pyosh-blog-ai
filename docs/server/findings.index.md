@@ -23,6 +23,7 @@
 | 015 | Guestbook + settings API (Issue #35)                  | 2026-03-26 | #guestbook #settings #drizzle #http-semantics #soft-delete |
 | 016 | Categories API (Issue #34)                            | 2026-03-26 | #categories #drizzle #toctou #tree #migration |
 | 017 | Trusted Proxy — Docker 네트워크 서브넷 고정           | 2026-04-24 | #trusted-proxy #docker #cloudflared #session-cookie #deployment |
+| 018 | Multipart 종료 경계 오류와 스트림 소비 시점 | 2026-12-22 | #multipart #streams #pnpm #docker |
 
 ## 🔗 상세 문서
 
@@ -43,6 +44,8 @@
 - [findings.015-guestbook-settings-api.md](./findings/findings.015-guestbook-settings-api.md) - Guestbook + settings API 설계 (Issue #35)
 - [findings.016-categories-api.md](./findings/findings.016-categories-api.md) - Categories API 설계 (Issue #34)
 - [findings.017-trusted-proxy-docker-subnet.md](./findings/findings.017-trusted-proxy-docker-subnet.md) - Trusted Proxy Docker 네트워크 서브넷 고정 (Issue #108)
+
+- [findings.018-multipart-completion.md](./findings/findings.018-multipart-completion.md) - multipart 오류 삼킴 재현과 패치 설치 계약 (Issue #135)
 
 ## 📊 요약
 

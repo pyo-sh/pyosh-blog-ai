@@ -6,6 +6,7 @@
 
 | 날짜       | 주요 작업                              | 상태 |
 | ---------- | -------------------------------------- | ---- |
+| 2026-12-22 | Issue #135 multipart 종료 경계 오류 전파 패치와 스트림 회귀 테스트, Docker·도구 pnpm 정렬, 364 tests 및 CI 통과, PR #136 머지 | ✅   |
 | 2026-12-22 | Issue #130 임시 Asset 업로드·보존 상태 및 관리 조회 기반, 72시간 TTL/멱등성과 파일·DB 장애 복구, 360 tests 통과, PR #134 머지, multipart 종료 경계 후속 #135 등록 | ✅   |
 | 2026-12-21 | Issue #129 에셋 업로드 파일 수 제한 오류 수정, 요청당 최대 5개 초과 시 413 반환 및 저장 미발생 검증, PR #133 머지 | ✅   |
 | 2026-05-03 | Issue #124 에셋 카테고리/별명 메타데이터 API: `asset_category_tb`와 asset metadata 컬럼/migration 추가, 기본 보호 카테고리 seed/backfill, category CRUD/필터/검색/단일·벌크 metadata API 구현, multi-upload cleanup과 회귀 테스트 보강, PR #127 머지 | ✅   |
@@ -74,7 +75,7 @@
 
 ## 🔗 상세 문서
 
-- [progress.2026-12-22.md](./progress/progress.2026-12-22.md) - Issue #130 임시 Asset 업로드 및 보존 기반 + PR #134 머지 + 후속 #135
+- [progress.2026-12-22.md](./progress/progress.2026-12-22.md) - Issue #135 종료 경계 검증 + PR #136 머지 / Issue #130 임시 Asset 기반 + PR #134 머지
 - [progress.2026-12-21.md](./progress/progress.2026-12-21.md) - Issue #129 에셋 업로드 파일 수 제한 오류 수정 + PR #133 머지
 - [progress.2026-05-03.md](./progress/progress.2026-05-03.md) - Issue #122 Admin 게시글 삭제 상태 필터 + PR #126 머지
 - [progress.2026-05-03.md](./progress/progress.2026-05-03.md) - Issue #124 에셋 카테고리/별명 메타데이터 API + PR #127 머지

@@ -1,5 +1,26 @@
 # Server Progress — 2026-12-22
 
+## Issue #135 — multipart 업로드 종료 경계 검증 보강
+
+- [Issue #135](https://github.com/pyo-sh/pyosh-blog-be/issues/135) 종료
+- [PR #136](https://github.com/pyo-sh/pyosh-blog-be/pull/136) 머지 완료 (`fca0e54`)
+
+### 변경 내용
+
+- 실제 Fastify/MySQL API에서 업로드 본문을 스트림으로 보내고 EOF를 지연하면, 파일 소비 이후 종료 경계가 잘렸음에도 영구 업로드가 201로 저장되는 문제를 재현했다. 단일 버퍼 전송에서는 파일 스트림 오류가 먼저 발생해 문제가 가려질 수 있었다.
+- `@fastify/multipart@9.4.0`의 iterator가 `Unexpected end of multipart data`를 정상 종료로 바꾸던 분기만 pnpm 패치로 제거했다. 기존 `readUpload`의 400 변환이 예약 및 파일 쓰기 전에 실행된다. 버전을 고정하고 패치 제거·업그레이드 검증 기준을 기록했다.
+- 양 업로드 엔드포인트와 metadata/file 순서를 조합해 종료 경계 누락, 토큰·CRLF 중간 종료를 검증하고 서비스 미호출, DB 행 및 staging·최종 파일 미생성을 확인했다. 정상 종료 경계의 trailing CRLF 유무와 분할된 경계 토큰도 검증했다. 임시 업로드의 파트 제한이 먼저 감지되는 경우 기존 413을 유지한다.
+- 프로덕션 Dockerfile과 `pnpm tool` 진입점을 CI와 동일한 pnpm 10.33.0으로 맞추고 설치 전에 patch 파일을 복사한다. pnpm 9의 패치 해시 형식 차이로 frozen install이 실패하는 경로를 제거했다.
+- [Findings 018](../findings/findings.018-multipart-completion.md)에 재현 조건과 설치 검증을 기록했다.
+
+### 검증 및 리뷰
+
+- `pnpm test` — 20 files / 364 tests 통과
+- `pnpm compile:types`, `pnpm lint`, 프로덕션 TypeScript 컴파일 및 alias 변환 통과
+- pnpm 10.33.0의 별도 clean frozen install 및 실제 `node:20-slim` 컨테이너의 도구 진입점 설치·패치 적용 검증 통과
+- 최신 커밋 `02d71bc`의 GitHub PR CI 성공
+- Codex 1차 Warning 1건(도구 진입점 pnpm 버전)을 수정하고 2차 Critical 0 / Warning 0 / Suggestion 0으로 병합했다.
+
 ## Issue #130 — 글 첨부용 임시 Asset 업로드·보존 상태 및 관리 조회 기반
 
 - [Issue #130](https://github.com/pyo-sh/pyosh-blog-be/issues/130) 종료
@@ -25,6 +46,6 @@
 ### 후속 작업
 
 - [#132](https://github.com/pyo-sh/pyosh-blog-be/issues/132) 게시글 저장 시 참조 및 영구 확정 트랜잭션
-- [#135](https://github.com/pyo-sh/pyosh-blog-be/issues/135) multipart 종료 경계 검증 보강 (`bug`, `priority:2`)
+- [#135](https://github.com/pyo-sh/pyosh-blog-be/issues/135) multipart 종료 경계 검증 보강 — PR #136으로 완료 (위 기록 참조)
 - [#404](https://github.com/pyo-sh/pyosh-blog-fe/issues/404) 편집기 즉시 첨부 클라이언트, [#131](https://github.com/pyo-sh/pyosh-blog-be/issues/131) 만료 및 장애 정리
 - #132 통합 검증 이후 서버 릴리스, 클라이언트 배포, 정리 기능 활성화 순서를 유지한다. #130 병합 시 릴리스를 생성하지 않았다.
