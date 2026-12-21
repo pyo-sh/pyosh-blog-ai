@@ -6,6 +6,7 @@
 
 | 날짜       | 주요 작업                              | 상태 |
 | ---------- | -------------------------------------- | ---- |
+| 2026-12-21 | Issue #129 에셋 업로드 파일 수 제한 오류 수정, 요청당 최대 5개 초과 시 413 반환 및 저장 미발생 검증, PR #133 머지 | ✅   |
 | 2026-05-03 | Issue #124 에셋 카테고리/별명 메타데이터 API: `asset_category_tb`와 asset metadata 컬럼/migration 추가, 기본 보호 카테고리 seed/backfill, category CRUD/필터/검색/단일·벌크 metadata API 구현, multi-upload cleanup과 회귀 테스트 보강, PR #127 머지 | ✅   |
 | 2026-05-03 | Issue #122 Admin 게시글 목록 삭제 상태 필터: `deletedState=active|deleted|all` 추가, legacy `includeDeleted=true` 전체 조회 호환 유지, 휴지통 전용 조회 회귀 테스트 보강, PR #126 머지 | ✅   |
 | 2026-05-03 | Issue #123 Post 공개 접근과 검색 색인 정책 분리: `searchIndexable` 컬럼/API 계약 추가, public-readable/search-indexable 조건 공통화, private/draft/archived 공개 API 차단, PR #125 머지 | ✅   |
@@ -72,6 +73,7 @@
 
 ## 🔗 상세 문서
 
+- [progress.2026-12-21.md](./progress/progress.2026-12-21.md) - Issue #129 에셋 업로드 파일 수 제한 오류 수정 + PR #133 머지
 - [progress.2026-05-03.md](./progress/progress.2026-05-03.md) - Issue #122 Admin 게시글 삭제 상태 필터 + PR #126 머지
 - [progress.2026-05-03.md](./progress/progress.2026-05-03.md) - Issue #124 에셋 카테고리/별명 메타데이터 API + PR #127 머지
 - [progress.2026-05-03.md](./progress/progress.2026-05-03.md) - Issue #123 Post 공개 접근/검색 색인 정책 분리 + PR #125 머지
