@@ -1,5 +1,13 @@
 # 2026-12-31 서버 작업 기록
 
+## #138 게시글 저장 시 업로드 예약 주석 검증
+
+[이슈 #138](https://github.com/pyo-sh/pyosh-blog-be/issues/138)을 [PR #140](https://github.com/pyo-sh/pyosh-blog-be/pull/140)으로 병합했다. 병합 커밋은 `3ae9c88`이다.
+
+- 초안·보관·발행 요청에서 실제 HTML 주석의 내용이 `pyosh-upload:`로 시작하면 빈 ID나 잘못된 ID도 차단한다. `ASSET_REFERENCE_INVALID`에 주석 원문과 양끝 공백을 제거한 ID를 담는다.
+- remark가 추출한 HTML을 parse5로 검사한다. 리뷰에서 발견한 두 사례를 반영해 여러 블록에 걸친 textarea 안의 예제를 허용하고, 각주의 닫히지 않은 태그가 본문 검증을 방해하지 않도록 파싱 범위를 분리했다.
+- 격리된 MySQL과 임시 업로드 경로에서 저장 실패 시 글과 에셋의 롤백 및 완료 후 정상 저장을 확인했다. 테스트 492개, 타입 검사, 변경 소스 린트와 GitHub CI가 통과했다.
+
 ## 완료
 
 - [x] [#131](https://github.com/pyo-sh/pyosh-blog-be/issues/131) 서울 자정에 72시간이 지난 미참조 임시 에셋을 정리하는 [PR #139](https://github.com/pyo-sh/pyosh-blog-be/pull/139)를 병합했다. 병합 커밋은 `28551aa`다.
