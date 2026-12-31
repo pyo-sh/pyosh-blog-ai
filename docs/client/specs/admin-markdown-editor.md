@@ -1,7 +1,7 @@
 # F-22: 마크다운 에디터 (편집 + 실시간 프리뷰)
 
 **상태:** DONE
-**최종 수정:** 2026-05-02
+**최종 수정:** 2026-12-31
 
 ---
 
@@ -203,124 +203,37 @@ function toggleLinePrefix(view: EditorView, prefix: string) {
 - 최대 크기: 10MB
 - 검증 실패 시 토스트 에러 메시지
 
-#### 플레이스홀더 마커 방식
+#### 편집 세션과 첨부 위치 (#404, #416)
 
-이미지 삽입 시 raw blob URL 대신 고유 플레이스홀더 마커를 사용하여 치환 오류를 방지한다.
+글마다 하나의 `PostEditSession`이 CodeMirror 상태, 본문 첨부 위치, 썸네일과 저장 잠금을 관리한다. 새 첨부는 위젯으로 표시한다. Markdown에 임시 URI나 HTML 주석을 기록하지 않는다. 선택한 설명은 첫 이미지의 alt로 보존하며 같은 위치에 추가한 여러 이미지는 응답 순서와 무관하게 삽입 순서를 유지한다.
 
-```
-삽입: ![이미지](pending-upload:f7a3b2c1-xxxx-xxxx)
-```
+기존 `pending-upload:` 이미지와 `pyosh-upload:` 예약 주석은 삭제하거나 파일을 다시 선택해 복구한다. 일반 텍스트와 코드 예제는 제외한다. 링크 안에 렌더링되는 이미지는 복구하고, 이미지 설명에 중첩된 이미지 문법은 별도 대상으로 취급하지 않는다.
 
-- `pending-upload:` 프리픽스 + UUID v4로 절대 충돌 없는 고유 식별자
-- contentMd 원본에는 플레이스홀더만 존재
+#### 첨부 즉시 업로드와 상태 (#404)
 
-#### 이미지 상태 관리
+파일 선택·붙여넣기·드롭은 동일한 `AttachmentQueue`를 사용한다. 유효한 파일마다 UUID를 만들고 현재 커서에 위젯을 등록한 직후 `POST /assets/upload/temporary`로 전송한다. 요청마다 파일 1개와 단일 metadata 배열(attachmentId, displayName, categoryId)을 보내며, 본문과 썸네일을 합쳐 최대 3개 요청을 동시에 처리한다. 전체 첨부 수에 5개 제한을 두지 않는다. 관리용 영구 업로드 `/assets/upload`로 fallback하지 않는다.
 
-```typescript
-interface PendingImage {
-  file: File;
-  blobUrl: string;       // 프리뷰 표시용
-  insertedAt: number;    // 삽입 시점 (디버깅용)
-}
+상태는 전송 준비·전송 중·서버 처리 확인 대기·완료·실패·취소다. 파일별 진행률, 실패 파일만 재시도, 파일 재선택, 취소·제거를 제공한다. 성공 시 attachmentId/id/url/retentionStatus/expiresAt을 검증하고, 동일 첨부 재시도는 같은 ID를 사용한다. IN_PROGRESS는 제한된 대기 후 다시 확인하며 KEY_CONFLICT/EXPIRED는 새 UUID의 명시적 재첨부를 요구한다.
 
-// 에디터 레벨 상태
-const pendingImages = new Map<string, PendingImage>();  // key: uuid
-```
+#### 최신 문서의 목적지 갱신
 
-#### 이미지 삽입 흐름
+CodeMirror StateField는 편집 트랜잭션마다 첨부 위치를 갱신한다. 업로드 성공 시 현재 세션이 소유한 유효한 위치에만 정상 이미지 Markdown을 반영한다. 기존 이미지 복구 시에는 원래 대상이 여전히 유효한지 확인하고 설명, 제목과 공유 정의를 사용하는 일반 링크를 보존한다. 정보 탭에서도 편집 상태와 실행 취소 기록을 유지한다.
 
-```
-1. 사용자가 이미지 삽입 (드래그/붙여넣기/버튼)
-2. 파일 검증 (형식, 크기)
-3. uuid 생성, blobUrl 생성
-4. pendingImages.set(uuid, { file, blobUrl })
-5. 에디터 커서 위치에 ![파일명](pending-upload:uuid) 삽입
-6. 프리뷰 렌더링 시: pending-upload:uuid → blobUrl 치환 (프리뷰 전용)
-7. 사용자에게는 프리뷰에서 이미지가 즉시 보임
-```
+삭제한 첨부의 늦은 응답은 무시한다. 원본이 없는 미완료 첨부를 복원하면 파일 재선택을 안내한다. 코드 펜스 안의 첨부는 문법 복구까지 기다리거나 유효한 위치에 반영할 수 있다. 완료 반영을 실행 취소하면 자동 반영을 멈추며 다시 실행하거나 명시적으로 반영할 때 성공 URL을 재사용한다.
 
-#### 프리뷰 렌더링 시 마커 해석
+#### 미리보기·자원 수명
 
-```typescript
-function resolvePreviewContent(
-  contentMd: string,
-  pendingImages: Map<string, PendingImage>,
-): string {
-  return contentMd.replace(
-    /!\[([^\]]*)\]\(pending-upload:([a-f0-9-]+)\)/g,
-    (match, alt, uuid) => {
-      const pending = pendingImages.get(uuid);
-      if (!pending) return match;  // 이미 삭제된 경우 마커 유지
-      return `![${alt}](${pending.blobUrl})`;
-    },
-  );
-}
-```
+전송 중에는 별도 UI에 파일명·진행률이 표시된다. 정상 이미지 Markdown은 성공 이후에만 생성한다. 성공하면 canonical URL을 사용하고 전송용 파일을 해제한다. 실패·사용자 취소 시 재시도할 원본은 유지하고, 참조 제거·문서 전환·언마운트 시 요청을 중단하고 자원을 정리한다. 글 ID별 큐가 늦은 응답을 격리한다. 정상 임시 Asset은 클라이언트가 임의 삭제하지 않는다.
 
-- 정규식이 마크다운 이미지 문법 `![...](pending-upload:...)` 패턴만 매칭
-- 코드블록 내부의 텍스트는 마크다운 이미지 문법이 아니므로 매칭되지 않음
+미리보기 Worker에는 현재 Markdown을 전달하고, 최종 이미지는 실제 저장되는 canonical URL과 동일하게 렌더링한다. 임시 첨부는 공통 관리 목록에 추가하지 않으며 현재 편집 세션의 응답을 썸네일 후보로 따로 제공한다. 성공 POST 이후 이미지 GET 실패는 별도의 미리보기 실패다.
 
-#### 저장 시 일괄 업로드 (F-23에서 호출)
+#### 글 저장과 실패 복구
 
-```typescript
-async function uploadPendingImages(
-  contentMd: string,
-  pendingImages: Map<string, PendingImage>,
-): Promise<string> {
-  // 1. contentMd에 실제로 남아있는 pending-upload만 필터
-  const usedUuids = [...contentMd.matchAll(/pending-upload:([a-f0-9-]+)/g)]
-    .map(m => m[1]);
+저장·보관·발행·기존 수정은 미완료/실패/취소/유실 첨부 및 미완료 썸네일이 남으면 중단한다. 첨부 위치가 열린 펜스 등 미완성 문법에 있는 경우도 해소를 안내하되 일반 코드 예제와 literal에는 적용하지 않는다. 저장은 추가 파일 전송 없이 최신 본문과 썸네일을 `POST /admin/posts` 또는 `PATCH /admin/posts/:id`로 보낸다. 서버 #132가 글 저장 트랜잭션에서 영구 보존으로 전환한다.
 
-  const toUpload = usedUuids
-    .filter(uuid => pendingImages.has(uuid))
-    .map(uuid => ({ uuid, file: pendingImages.get(uuid)!.file }));
+실제 게시글 요청 동안만 폼·CodeMirror 편집과 중복 제출을 잠그고, 실패 시 입력과 성공 URL을 유지한다. 400 ASSET_REFERENCE_INVALID / 409 ASSET_REFERENCE_UNAVAILABLE의 invalidReferences 항목(field/url/reason/placeholderId)을 그대로 표시하며 해당 참조만 파일 재선택·주소 제거로 복구한다. 캐시된 이미지가 보여도 72시간 만료 여부는 서버 오류를 따른다.
 
-  if (toUpload.length === 0) return contentMd;
-
-  // 2. 일괄 업로드
-  const files = toUpload.map(t => t.file);
-  const results = await uploadAssets(files);  // 기존 에셋 업로드 API
-
-  // 3. 플레이스홀더 → 실제 URL 치환
-  let finalContent = contentMd;
-  toUpload.forEach((item, i) => {
-    finalContent = finalContent.replace(
-      `pending-upload:${item.uuid}`,
-      results[i].url,
-    );
-  });
-
-  // 4. blob URL 해제
-  for (const uuid of usedUuids) {
-    const pending = pendingImages.get(uuid);
-    if (pending) URL.revokeObjectURL(pending.blobUrl);
-  }
-
-  return finalContent;
-}
-```
-
-#### 에러 시나리오 대응
-
-| 시나리오 | 대응 |
-|---|---|
-| 업로드 전체 실패 | 저장 중단, "이미지 업로드에 실패했습니다" 에러, 재시도 유도 |
-| 업로드 일부 실패 | 저장 중단, 실패한 이미지 목록 표시, 해당 이미지 제거 또는 재시도 |
-| 이미지 삽입 후 content에서 삭제 | 저장 시 contentMd에 없는 uuid는 업로드 스킵 |
-| 코드블록 안에 pending-upload 텍스트 | 마크다운 이미지 문법 `![...](pending-upload:...)` 패턴만 매칭하므로 안전 |
-| 페이지 이탈 시 미저장 이미지 | `beforeunload` 경고 (pendingImages.size > 0 또는 dirty 상태) |
-| 기존 글 수정 시 기존 이미지 URL | 이미 실제 URL이므로 영향 없음 |
-
-#### 대기 중 이미지 표시
-
-에디터 하단 또는 툴바 근처에 대기 중인 이미지 개수를 표시한다.
-
-```
-📎 업로드 대기: 3개
-```
-
-- 클릭 시 대기 중인 이미지 목록을 소형 패널로 표시 (파일명, 크기, 미리보기)
-- 개별 삭제 가능 (contentMd에서 해당 마커도 함께 제거)
+첨부 전송과 글 저장은 별개다. 미저장 내용/로컬 파일은 새로고침·탭 닫기·화면 이동 후 복구되지 않음을 상시 안내하며, 미저장 상태에서 beforeunload 경고를 제공한다. 자동 저장 완료로 표시하지 않는다.
 
 ### 5.4 프리뷰 모드
 
@@ -396,7 +309,7 @@ function syncScroll(editorView: EditorView, previewEl: HTMLElement) {
 |---|---|---|
 | `features` | `post-editor/ui/markdown-editor.tsx` | CM6 에디터 (기존 textarea 교체) |
 | `features` | `post-editor/ui/markdown-toolbar.tsx` | 서식 툴바 15개 버튼 (신규) |
-| `features` | `post-editor/ui/markdown-preview.tsx` | 프리뷰 (기존, 마커 해석 추가) |
+| `features` | `post-editor/ui/markdown-preview.tsx` | 현재 Markdown 프리뷰 |
 | `features` | `post-editor/ui/preview-modal.tsx` | 프리뷰 모달 (신규) |
 | `features` | `post-editor/ui/markdown-preview.worker.ts` | 프리뷰 Web Worker (기존) |
 | `features` | `post-editor/lib/markdown-commands.ts` | CM6 서식 명령 (신규) |
@@ -407,20 +320,11 @@ function syncScroll(editorView: EditorView, previewEl: HTMLElement) {
 ### 5.7 데이터 흐름
 
 ```
-MarkdownEditor (CM6)
-  ├─ onChange → contentMd 상태 업데이트 (부모 PostForm으로 전달)
-  ├─ MarkdownToolbar
-  │   └─ 버튼 클릭 → CM6 명령 실행 (wrapSelection, toggleLinePrefix 등)
-  │   └─ 이미지 버튼 → 파일 선택 → imageHandler.insert()
-  │
-  ├─ CM6 이벤트
-  │   ├─ 드래그 앤 드롭 → imageHandler.insert()
-  │   └─ 클립보드 붙여넣기 → imageHandler.insert()
-  │
-  ├─ imageHandler
-  │   ├─ pendingImages: Map<uuid, PendingImage>
-  │   ├─ insert(file) → 검증 → uuid/blobUrl 생성 → 마커 삽입
-  │   └─ uploadAll(contentMd) → 업로드 → 치환 → finalContent 반환
+PostForm → PostEditSession
+  ├─ MarkdownEditor → 서식 명령 및 본문 변경 → CodeMirror 상태 갱신
+  ├─ 파일 선택·붙여넣기·드롭 → 검증 → 첨부 범위와 위젯 등록
+  ├─ AttachmentQueue → 개별 전송 → 현재 범위 또는 썸네일에 성공 URL 반영
+  ├─ 저장 → 첨부 검증 → 스냅샷 생성 및 잠금 → 요청 종료 시 해제
   │
   ├─ 프리뷰 모드
   │   ├─ 에디터+프리뷰: 2컬럼 + scrollSync
@@ -428,17 +332,17 @@ MarkdownEditor (CM6)
   │   └─ 프리뷰 모달: PreviewModal
   │
   └─ MarkdownPreview
-      └─ resolvePreviewContent(contentMd, pendingImages) → Worker → HTML
+      └─ contentMd → Worker → HTML
 ```
 
 ## 6. API 연동
 
 | 메서드 | 경로 | 용도 | 비고 |
 |---|---|---|---|
-| POST | `/api/assets/upload` | 이미지 일괄 업로드 | 기존 에셋 업로드 API 활용 |
+| POST | `/assets/upload/temporary` | 편집기 임시 첨부 단건 즉시 업로드 | metadata 배열의 attachmentId, 최대 3 동시 요청 |
 
 - 에디터 자체는 API를 직접 호출하지 않음
-- `uploadPendingImages()` 함수를 F-23 저장 플로우에 export
+- F-23과 문서별 AttachmentQueue를 공유하며 제출 시 미완료 상태만 검사
 
 ## 7. 수용 기준
 
@@ -448,13 +352,13 @@ MarkdownEditor (CM6)
 - [ ] 15개 서식 버튼이 툴바에 표시된다
 - [ ] 각 서식 버튼이 올바른 마크다운 문법을 삽입/토글한다
 - [ ] Ctrl+B(볼드), Ctrl+I(이탤릭), Ctrl+K(링크) 단축키가 동작한다
-- [ ] 이미지 파일을 에디터에 드래그 앤 드롭하면 프리뷰에 즉시 표시된다
-- [ ] 클립보드에서 이미지를 붙여넣으면 프리뷰에 즉시 표시된다
-- [ ] 툴바 이미지 버튼으로 파일을 선택하면 프리뷰에 즉시 표시된다
-- [ ] 이미지 삽입 시 `pending-upload:uuid` 플레이스홀더 마커가 사용된다
+- [ ] 이미지 파일을 에디터에 드래그 앤 드롭하면 즉시 업로드를 시작하고 완료 후 프리뷰에 표시된다
+- [ ] 클립보드에서 이미지를 붙여넣으면 즉시 업로드를 시작하고 완료 후 프리뷰에 표시된다
+- [ ] 툴바 이미지 버튼으로 파일을 선택하면 즉시 업로드를 시작하고 완료 후 프리뷰에 표시된다
+- [ ] 전송 중 위젯은 Markdown에 포함되지 않는다
 - [ ] 이미지 파일 검증 (형식: JPEG/PNG/GIF/WebP/SVG, 크기: 10MB) 이 동작한다
 - [ ] 이미지 파일 검증 실패 시 토스트 에러 메시지가 표시되고 삽입이 중단된다
-- [ ] 저장 시 이미지 업로드 실패 시 에러 메시지가 표시되고 저장이 중단된다
+- [ ] 이미지 업로드 실패 시 에러 메시지가 표시되고 저장이 중단된다
 - [ ] 대기 중 이미지 개수가 표시된다
 - [ ] "에디터 + 프리뷰" 모드에서 2컬럼 레이아웃으로 동작한다
 - [ ] "에디터만" 모드에서 에디터가 전체 너비를 사용한다
@@ -472,8 +376,8 @@ MarkdownEditor (CM6)
 |---|---|
 | 이미지 형식/크기 검증 실패 | 토스트 에러 메시지, 삽입 중단 |
 | 매우 큰 마크다운 문서 (10,000줄+) | CM6의 가상 스크롤이 처리, Web Worker 프리뷰 유지 |
-| 코드블록 안에 `pending-upload:` 텍스트 입력 | 프리뷰 변환 정규식이 `![...](pending-upload:...)` 패턴만 매칭하므로 안전 |
-| 이미지 삽입 후 Undo (Ctrl+Z) | CM6 히스토리가 마커 텍스트 제거, pendingImages에는 남아있으나 저장 시 contentMd에 없으므로 업로드 스킵 |
+| 코드블록 안에 `pending-upload:` 텍스트 입력 | 실제 이미지 목적지와 코드·prose literal을 구분하며 소유 첨부의 미완성 펜스는 원본을 유지 |
+| 이미지 삽입 후 Undo (Ctrl+Z) | 미완료 전송은 첨부 제거 시 취소하고 성공 URL은 undo/redo 복원에 재사용한다. 원본 유실은 재선택 안내 |
 | 여러 이미지 동시 드래그 앤 드롭 | 각각 별도 uuid, 순차 삽입 |
 | 프리뷰 모달 열린 상태에서 Esc | 모달 닫기 (에디터 포커스 복원) |
 | CM6 로드 실패 (번들 에러) | textarea 폴백 또는 에러 메시지 |
