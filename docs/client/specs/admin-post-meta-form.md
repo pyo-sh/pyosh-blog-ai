@@ -1,13 +1,13 @@
 # F-23: 글 메타데이터 폼 (제목, 카테고리, 태그, 상태, 썸네일)
 
 **상태:** DONE
-**최종 수정:** 2026-05-02
+**최종 수정:** 2026-12-31
 
 ---
 
 ## 1. 개요
 
-관리자 글 작성/수정 페이지의 메타데이터 폼. 상단 탭으로 전체/정보/글 뷰를 전환하고, 제목, 카테고리(트리 드롭다운), 태그(Chip/Badge + 자동완성), 상태/공개여부, 썸네일(다중 업로드 방식), summary, description을 관리한다. 저장/발행/보관 버튼을 분리하고, F-22 에디터의 pending 이미지 업로드를 저장 시 일괄 처리한다.
+관리자 글 작성/수정 페이지의 메타데이터 폼. 상단 탭으로 전체/정보/글 뷰를 전환하고, 제목, 카테고리(트리 드롭다운), 태그(Chip/Badge + 자동완성), 상태/공개여부, 썸네일(즉시 임시 업로드), summary, description을 관리한다. 저장/발행/보관 버튼을 분리하고, F-22 에디터의 첨부 즉시 임시 업로드와 저장을 분리한다 (#404).
 
 ## 2. 배경 및 동기
 
@@ -89,7 +89,7 @@
 | 상태 | 버튼으로 관리 (5.6 참조) | - | draft/published/archived |
 | 공개여부 | 드롭다운 | O | public/private |
 | 댓글 상태 | 드롭다운 | O | open/locked/disabled |
-| 썸네일 | 다중 업로드 (5.5 참조) | X | 이미지 파일 또는 URL |
+| 썸네일 | 이미지 선택 (5.5 참조) | X | 이미지 파일 또는 URL |
 | Summary | 텍스트 입력 | X | 최대 200자 |
 | Description | 텍스트 입력 | X | 최대 300자 |
 
@@ -201,7 +201,11 @@ function formatCategoryLabel(option: CategoryOption): string {
 
 ### 5.5 썸네일 업로드
 
-4가지 업로드 경로를 제공한다.
+로컬 파일 선택·붙여넣기·드롭은 본문과 같은 문서별 큐에서 즉시 임시 업로드한다. 썸네일 교체·삭제·외부 URL 선택은 이전 전송을 취소하며 늦은 완료가 새 선택을 덮어쓰지 않는다. 정보 탭 언마운트 중에도 부모가 첨부 상태를 유지한다. thumbnail/default 분류와 기존 영구 Asset·외부 URL 선택을 유지한다. 현재 글의 정상 임시 첨부는 편집 세션 후보로 제공하고 공통 관리 목록의 검색·페이지·total에는 합치지 않는다.
+
+저장 요청 동안만 편집을 잠그며, 첨부 업로드 동안은 본문·제목 등을 편집할 수 있다. 저장 실패 시 입력과 성공 URL을 재사용한다. 서버의 구조화 만료/유실 오류는 해당 본문 또는 썸네일 참조만 재선택·제거하도록 안내한다. 성공 후 Asset·게시글·카테고리 캐시를 갱신한다. 새로고침·탭 닫기·앱 화면 이동 시 미저장 내용과 로컬 파일의 복구는 보장하지 않는다.
+
+현재 선택에 속한 완료 응답은 한 번만 반영한다. 새 초기값을 수용한 뒤 이전 업로드가 다시 조회한 썸네일을 덮어쓰지 않는다. 저장 중에는 서식 단축키와 문서 변경 트랜잭션도 차단한다. 오프라인 저장은 연결 복구 후 자동 전송하지 않는다. 응답이 30초 안에 도착하지 않으면 편집 잠금을 풀고 글 목록에서 저장 결과를 확인하도록 안내한다.
 
 #### 썸네일 UI
 
@@ -220,7 +224,7 @@ function formatCategoryLabel(option: CategoryOption): string {
 
 | 방법 | 트리거 | 설명 |
 |---|---|---|
-| 에셋 갤러리 | 버튼 클릭 → 갤러리 모달 | 기존 에셋에서 선택 (F-27 구현 후) |
+| 에셋 갤러리 | 버튼 클릭 → 갤러리 모달 | 영구 에셋 또는 현재 글의 임시 이미지에서 선택 |
 | URL 입력 | 버튼 클릭 → 입력 필드 | 외부 이미지 URL 직접 입력 |
 | 드래그 앤 드롭 | 미리보기 영역에 파일 드래그 | 파일 업로드 후 URL 설정 |
 | 클립보드 | 버튼 클릭 → 대기 상태 진입 | 아래 플로우 참조 |
@@ -232,8 +236,8 @@ function formatCategoryLabel(option: CategoryOption): string {
 2. 대기 상태 진입 (버튼 스타일 변경, "붙여넣기 대기 중..." 표시)
 3. 사용자가 Ctrl+V (이미지 붙여넣기)
    → blob 미리보기 표시
-   → [업로드] [취소] 버튼 표시
-   → [업로드] 클릭 시 에셋 API로 업로드, thumbnailUrl 설정
+   → 즉시 POST /assets/upload/temporary 단건 업로드 시작, 진행률·취소·재시도 표시
+   → 완료 응답 검증 후 thumbnailUrl 설정. 글 저장 시 영구 보존 전환
 4. 취소 조건: Esc 키, 미리보기 영역 외부 클릭, [취소] 버튼
    → 대기 상태 해제, blob 해제
 ```
@@ -370,9 +374,9 @@ function handleEditorBlur(contentMd: string, userSummary: string) {
 1. 사용자가 저장/발행/보관 버튼 클릭
 2. 발행인 경우: 확인 모달 표시 → 확인
 3. 폼 검증 (필수 필드: 제목, 카테고리, 본문)
-4. F-22 pending 이미지 일괄 업로드 (uploadPendingImages)
-   → 플레이스홀더 마커를 실제 URL로 치환
-5. 폼 데이터 구성 (buildPayload)
+4. F-22 본문·썸네일의 미완료/실패/취소/유실 첨부 검사
+   → 남아 있으면 재시도·재선택·제거 안내 후 저장 중단. 이 시점에 파일 전송하지 않음
+5. 최신 본문과 썸네일을 포함한 저장 스냅샷 생성 및 편집 잠금
 6. POST (신규) 또는 PATCH (수정) API 호출
 7. 성공 시: 토스트 알림 + 글 목록 (`/manage/posts`)으로 이동
 8. 실패 시: 에러 메시지 표시, 페이지 유지
@@ -384,7 +388,7 @@ function handleEditorBlur(contentMd: string, userSummary: string) {
 interface PostPayload {
   title: string;
   categoryId: number;
-  contentMd: string;          // pending 마커 치환 완료된 본문
+  contentMd: string;          // 편집 세션에서 확정한 최신 본문
   tags?: string[];            // Chip에서 추출
   status?: 'draft' | 'published' | 'archived';
   visibility?: 'public' | 'private';
@@ -405,7 +409,7 @@ interface PostPayload {
 | `features` | `post-editor/ui/post-meta-fields.tsx` | 메타데이터 필드 모음 (신규) |
 | `features` | `post-editor/ui/category-tree-select.tsx` | 카테고리 트리 드롭다운 (신규) |
 | `features` | `post-editor/ui/tag-chip-input.tsx` | 태그 Chip/Badge + 자동완성 (신규) |
-| `features` | `post-editor/ui/thumbnail-uploader.tsx` | 썸네일 다중 업로드 (신규) |
+| `features` | `post-editor/ui/thumbnail-uploader.tsx` | 썸네일 즉시 임시 업로드 (신규) |
 | `features` | `post-editor/ui/post-card-preview.tsx` | 글 목록 미리보기 (신규) |
 | `features` | `post-editor/ui/publish-confirm-modal.tsx` | 발행 확인 모달 (신규) |
 | `features` | `post-editor/lib/extract-plain-text.ts` | 마크다운 → plain text 유틸 (공용) |
@@ -433,7 +437,7 @@ PostForm (탭 레이아웃 + 폼 상태)
   │   └─ 발행 → PublishConfirmModal → status: published
   │
   └─ 저장 플로우
-      ├─ uploadPendingImages() (F-22)
+      ├─ 문서별 AttachmentQueue 상태 검사 (F-22)
       ├─ buildPayload()
       └─ POST/PATCH API
 ```
@@ -444,12 +448,12 @@ PostForm (탭 레이아웃 + 폼 상태)
 
 | 메서드 | 경로 | 용도 | 비고 |
 |---|---|---|---|
-| POST | `/api/admin/posts` | 글 생성 | payload에 summary, description 추가 |
-| PATCH | `/api/admin/posts/:id` | 글 수정 | payload에 summary, description 추가 |
-| GET | `/api/admin/posts/:id` | 글 조회 (수정 모드) | summary, description 포함 |
-| GET | `/api/categories?include_hidden=true` | 카테고리 트리 | 기존 |
-| GET | `/api/tags` | 태그 전체 목록 | 자동완성용 |
-| POST | `/api/assets/upload` | 썸네일/이미지 업로드 | 기존 에셋 API |
+| POST | `/admin/posts` | 글 생성 | payload에 summary, description 추가 |
+| PATCH | `/admin/posts/:id` | 글 수정 | payload에 summary, description 추가 |
+| GET | `/admin/posts/:id` | 글 조회 (수정 모드) | summary, description 포함 |
+| GET | `/categories?include_hidden=true` | 카테고리 트리 | 기존 |
+| GET | `/tags` | 태그 전체 목록 | 자동완성용 |
+| POST | `/assets/upload/temporary` | 본문/썸네일 임시 첨부 | 단건 파일, attachmentId metadata. 관리자 직접 등록은 기존 영구 API 유지 |
 
 ### 서버 변경 사항
 
@@ -490,7 +494,7 @@ PostForm (탭 레이아웃 + 폼 상태)
 - [ ] description 필드가 300자 제한으로 편집 가능하다
 - [ ] summary가 비어있을 때 CodeMirror blur 시 contentMd에서 자동 생성된다
 - [ ] 정보 탭에서 글 목록 미리보기 (PostListItem)가 폼 값을 실시간 반영한다
-- [ ] 저장 시 F-22 pending 이미지가 일괄 업로드된다
+- [ ] 첨부는 즉시 임시 업로드되며 미완료 본문·썸네일이 있는 모든 저장 의도를 차단한다
 - [ ] 페이지 이탈 시 미저장 변경이 있으면 beforeunload 경고가 표시된다
 - [ ] 접근성: 탭 키보드 네비게이션, 폼 필드 aria-label (A-01 참조)
 - [ ] Storybook story 작성 (F-38 참조)
@@ -504,18 +508,18 @@ PostForm (탭 레이아웃 + 폼 상태)
 | 태그 이름에 쉼표 포함 | 쉼표는 구분자가 아니므로 그대로 허용 (Chip 방식) |
 | 태그 30자 초과 입력 | 입력 필드에서 30자 제한, 초과 시 토스트 경고 |
 | 썸네일 클립보드에 이미지 아닌 텍스트 | "이미지를 복사해 주세요" 토스트, 대기 상태 유지 |
-| 썸네일 업로드 실패 | 에러 토스트, 이전 썸네일 값 유지 |
+| 썸네일 업로드 실패 | 재시도·재선택·취소를 안내한다. 실패한 교체를 폐기하면 이전 썸네일을 유지한다. |
 | 에셋 갤러리 로딩 실패 | URL 직접 입력으로 대체 가능, 에러 토스트 표시 |
 | 발행 시 필수 필드 누락 | 검증 에러 메시지, 누락 필드 하이라이트 |
 | 이미 발행된 글의 저장 | status 변경 없이 내용만 업데이트 |
 | summary 자동 생성 시 contentMd가 비어있음 | summary도 빈 문자열, placeholder 유지 |
 | 네트워크 오류로 저장 실패 | 에러 메시지, 폼 데이터 유지 |
-| pending 이미지 업로드 실패 | 저장 중단, 실패 이미지 안내 (F-22 에러 처리) |
+| 본문 이미지 업로드 실패 | 저장 중단, 실패 이미지 안내 (F-22 에러 처리) |
 
 ## 9. 의존성
 
 - F-19 관리자 로그인 (인증)
-- F-22 마크다운 에디터 (CodeMirror, pendingImages, uploadPendingImages)
+- F-22 마크다운 에디터 (CodeMirror, AttachmentQueue, 최신 목적지 transaction)
 - F-01 summary 필드 (DB 스키마)
 - F-30 description 필드 (DB 스키마)
 - F-27 에셋 갤러리 (썸네일 갤러리 선택 - 구현 전까지 버튼 비활성)
